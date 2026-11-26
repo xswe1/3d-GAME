@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skate Plaza - Low Poly 3D</title>
+<style>
+@import url('https://cdn.jsdelivr.net/fontsource/fonts/press-start-2p@latest/latin-400-normal.css');
+@import url('https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-400-normal.css');
+@import url('https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-700-normal.css');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { overflow: hidden; background: #1a1a2e; font-family: 'Inter', sans-serif; }
+canvas { display: block; }
+
+#game-container { position: relative; width: 100vw; height: 100vh; }
+
+/* HUD */
+#hud {
+  position: absolute; top: 0; left: 0; right: 0;
+  padding: 12px 20px;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  pointer-events: none; z-index: 10;
+}
+#hud > * { pointer-events: auto; }
+
+.hud-top-left { display: flex; flex-direction: column; gap: 8px; }
+.hud-top-right { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+
+.progress-bar-container {
+  background: rgba(0,0,0,0.6); border: 2px solid #333;
+  border-radius: 12px; padding: 4px; width: 300px;
+}
+.progress-bar {
+  height: 16px; background: linear-gradient(90deg, #ff6b35, #ffd700);
+  border-radius: 8px; transition: width 0.3s; width: 0%;
+  position: relative;
+}
+.progress-label {
+  color: #fff; font-size: 11px; font-weight: 700;
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+  margin-bottom: 2px;
+}
+
+.resource-bar {
+  display: flex; gap: 12px; background: rgba(0,0,0,0.6);
+  border: 2px solid #333; border-radius: 10px; padding: 6px 14px;
+}
+.resource-item {
+  display: flex; align-items: center; gap: 5px;
+  color: #fff; font-size: 13px; font-weight: 700;
+}
+.resource-icon { font-size: 16px; }
+
+.level-badge {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  border: 2px solid #fff; border-radius: 50%;
+  width: 44px; height: 44px; display: flex;
+  align-items: center; justify-content: center;
+  color: #fff; font-weight: 700; font-size: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+.xp-bar-mini {
+  width: 80px; height: 6px; background: rgba(255,255,255,0.2);
+  border-radius: 3px; overflow: hidden; margin-top: 4px;
+}
+.xp-bar-fill {
+  height: 100%; background: #667eea; border-radius: 3px;
+  transition: width 0.3s;
+}
+
+/* Buttons */
+.hud-btn {
+  background: linear-gradient(135deg, #4facfe, #00f2fe);
+  border: 2px solid #fff; border-radius: 10px;
+  padding: 8px 16px; color: #fff; font-weight: 700;
+  font-size: 13px; cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+.hud-btn:hover { transform: scale(1.05); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+.hud-btn:active { transform: scale(0.95); }
+.hud-btn.pet-btn { background: linear-gradient(135deg, #f093fb, #f5576c); }
+.hud-btn.daily-btn { background: linear-gradient(135deg, #ffd700, #ff6b35); }
+.hud-btn.upgrade-btn { background: linear-gradient(135deg, #11998e, #38ef7d); }
+
+.btn-row { display: flex; gap: 8px; }
+
+/* Sound Controls */
+.sound-controls {
+  position: absolute; bottom: 20px; right: 20px;
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(0,0,0,0.6); border: 2px solid #333;
+  border-radius: 10px; padding: 8px 14px; z-index: 10;
+}
+.sound-controls label { color: #fff; font-size: 12px; }
+.sound-controls input[type="range"] { width: 80px; }
+.mute-btn {
+  background: none; border: none; color: #fff;
+  font-size: 18px; cursor: pointer; padding: 2px 6px;
+}
+
+/* Popup Overlay */
+.popup-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7); z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.3s;
+}
+.popup-overlay.active { opacity: 1; pointer-events: auto; }
+
+.popup {
+  background: linear-gradient(135deg, #1a1a3e, #2d2d5e);
+  border: 3px solid #4facfe; border-radius: 20px;
+  padding: 30px; max-width: 700px; width: 90%;
+  max-height: 85vh; overflow-y: auto;
+  transform: scale(0.8); transition: transform 0.3s;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+}
+.popup-overlay.active .popup { transform: scale(1); }
+
+.popup-title {
+  color: #fff; font-size: 22px; font-weight: 700;
+  text-align: center; margin-bottom: 20px;
+  text-shadow: 0 0 10px rgba(79,172,254,0.5);
+}
+.popup-close {
+  position: absolute; top: 15px; right: 20px;
+  background: #f5576c; border: none; color: #fff;
+  width: 32px; height: 32px; border-radius: 50%;
+  font-size: 18px; cursor: pointer; font-weight: 700;
+}
+
+/* Pet Cards */
+.pet-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px; margin-bottom: 20px;
+}
+.pet-card {
+  background: rgba(255,255,255,0.08); border: 2px solid #444;
+  border-radius: 12px; padding: 14px; text-align: center;
+  transition: transform 0.2s, border-color 0.2s;
+}
+.pet-card:hover { transform: translateY(-3px); border-color: #4facfe; }
+.pet-card.owned { border-color: #38ef7d; }
+.pet-card-emoji { font-size: 36px; margin-bottom: 6px; }
+.pet-card-name { color: #fff; font-weight: 700; font-size: 13px; }
+.pet-card-prob { color: #ffd700; font-size: 11px; margin-top: 4px; }
+.pet-card-bonus { color: #38ef7d; font-size: 11px; margin-top: 2px; }
+
+.draw-btn {
+  display: block; margin: 0 auto;
+  background: linear-gradient(135deg, #f093fb, #f5576c);
+  border: 2px solid #fff; border-radius: 12px;
+  padding: 12px 30px; color: #fff; font-weight: 700;
+  font-size: 16px; cursor: pointer;
+  transition: transform 0.15s;
+}
+.draw-btn:hover { transform: scale(1.05); }
+.draw-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Daily Rewards */
+.daily-grid {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  gap: 8px; margin-bottom: 20px;
+}
+.daily-cell {
+  background: rgba(255,255,255,0.08); border: 2px solid #444;
+  border-radius: 10px; padding: 10px 6px; text-align: center;
+  min-height: 80px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+}
+.daily-cell.current { border-color: #ffd700; box-shadow: 0 0 10px rgba(255,215,0,0.3); }
+.daily-cell.claimed { background: rgba(56,239,125,0.15); border-color: #38ef7d; }
+.daily-day { color: #aaa; font-size: 10px; }
+.daily-reward { font-size: 20px; margin: 4px 0; }
+.daily-amount { color: #fff; font-size: 11px; font-weight: 700; }
+.claim-btn {
+  display: block; margin: 0 auto;
+  background: linear-gradient(135deg, #ffd700, #ff6b35);
+  border: 2px solid #fff; border-radius: 12px;
+  padding: 10px 24px; color: #fff; font-weight: 700;
+  font-size: 14px; cursor: pointer;
+}
+.claim-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Upgrade Panel */
+.upgrade-list { display: flex; flex-direction: column; gap: 10px; }
+.upgrade-item {
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(255,255,255,0.08); border: 2px solid #444;
+  border-radius: 10px; padding: 12px 16px;
+}
+.upgrade-item.locked { opacity: 0.5; }
+.upgrade-item.purchased { border-color: #38ef7d; }
+.upgrade-info { color: #fff; }
+.upgrade-name { font-weight: 700; font-size: 14px; }
+.upgrade-desc { font-size: 11px; color: #aaa; margin-top: 2px; }
+.upgrade-cost { color: #ffd700; font-size: 12px; }
+.buy-btn {
+  background: linear-gradient(135deg, #11998e, #38ef7d);
+  border: 2px solid #fff; border-radius: 8px;
+  padding: 6px 16px; color: #fff; font-weight: 700;
+  font-size: 12px; cursor: pointer;
+}
+.buy-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Pet Reveal */
+.pet-reveal {
+  text-align: center; padding: 20px;
+}
+.pet-reveal-emoji { font-size: 80px; animation: bounceIn 0.5s; }
+.pet-reveal-name { color: #fff; font-size: 20px; font-weight: 700; margin-top: 10px; }
+.pet-reveal-bonus { color: #38ef7d; font-size: 14px; margin-top: 5px; }
+
+@keyframes bounceIn {
+  0% { transform: scale(0); }
+  50% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+/* Toast */
+.toast {
+  position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.85); border: 2px solid #f5576c;
+  border-radius: 10px; padding: 10px 20px;
+  color: #fff; font-weight: 700; font-size: 13px;
+  z-index: 200; opacity: 0; transition: opacity 0.3s;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; }
+.toast.success { border-color: #38ef7d; }
+
+/* Speed indicator */
+.speed-indicator {
+  position: absolute; bottom: 20px; left: 20px;
+  background: rgba(0,0,0,0.6); border: 2px solid #333;
+  border-radius: 10px; padding: 8px 14px;
+  color: #fff; font-size: 13px; font-weight: 700;
+  z-index: 10;
+}
+
+/* Controls hint */
+.controls-hint {
+  position: absolute; bottom: 60px; left: 20px;
+  background: rgba(0,0,0,0.5); border-radius: 8px;
+  padding: 6px 12px; color: #aaa; font-size: 10px;
+  z-index: 10;
+}
+
+/* Start banner */
+.start-banner {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(0,0,0,0.8); border: 3px solid #ffd700;
+  border-radius: 16px; padding: 20px 40px;
+  color: #fff; text-align: center; z-index: 50;
+  animation: fadeInOut 2s forwards;
+}
+@keyframes fadeInOut {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+}
+
+/* Floating pet display */
+.floating-pet {
+  position: absolute; top: 100px; left: 20px;
+  background: rgba(0,0,0,0.5); border: 2px solid #f093fb;
+  border-radius: 10px; padding: 6px 12px;
+  color: #fff; font-size: 12px; z-index: 10;
+  display: flex; align-items: center; gap: 6px;
+}
+.floating-pet-emoji { font-size: 20px; animation: float 2s ease-in-out infinite; }
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+/* Random pet popup */
+.random-pet-popup {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(135deg, #2d1b69, #11998e);
+  border: 3px solid #ffd700; border-radius: 20px;
+  padding: 30px; text-align: center; z-index: 150;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+  display: none;
+}
+.random-pet-popup.active { display: block; animation: bounceIn 0.5s; }
+.random-pet-emoji { font-size: 60px; }
+.random-pet-text { color: #fff; font-size: 14px; margin-top: 10px; }
+.random-pet-close {
+  margin-top: 15px;
+  background: #ffd700; border: none; border-radius: 8px;
+  padding: 8px 20px; color: #1a1a2e; font-weight: 700;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+<div id="game-container">
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top-left">
+      <div class="progress-label">Course Progress: <span id="progress-text">0/5</span></div>
+      <div class="progress-bar-container">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+      <div class="resource-bar">
+        <div class="resource-item"><span class="resource-icon">💰</span><span id="money-display">100</span></div>
+        <div class="resource-item"><span class="resource-icon">💎</span><span id="gems-display">10</span></div>
+        <div class="resource-item"><span class="resource-icon">🏆</span><span id="wins-display">0</span></div>
+      </div>
+    </div>
+    <div class="hud-top-right">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div>
+          <div class="level-badge" id="level-badge">1</div>
+          <div class="xp-bar-mini"><div class="xp-bar-fill" id="xp-bar"></div></div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="hud-btn pet-btn" onclick="openPetPopup()">🐾 Pets</button>
+        <button class="hud-btn daily-btn" onclick="openDailyPopup()">📅 Daily</button>
+        <button class="hud-btn upgrade-btn" onclick="openUpgradePopup()">⚡ Upgrades</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Pet Display -->
+  <div class="floating-pet" id="floating-pet" style="display:none;">
+    <span class="floating-pet-emoji" id="active-pet-emoji"></span>
+    <span id="active-pet-name"></span>
+  </div>
+
+  <!-- Speed Indicator -->
+  <div class="speed-indicator">Speed: <span id="speed-val">0</span> km/h</div>
+
+  <!-- Controls Hint -->
+  <div class="controls-hint">WASD: Move | SPACE: Jump | Mouse: Camera</div>
+
+  <!-- Sound Controls -->
+  <div class="sound-controls">
+    <button class="mute-btn" id="mute-btn" onclick="toggleMute()">🔊</button>
+    <label>Vol</label>
+    <input type="range" id="volume-slider" min="0" max="100" value="50" oninput="setVolume(this.value)">
+  </div>
+
+  <!-- Pet Popup -->
+  <div class="popup-overlay" id="pet-overlay">
+    <div class="popup" style="position:relative;">
+      <button class="popup-close" onclick="closePopup('pet-overlay')">✕</button>
+      <div class="popup-title">🐾 Pet Plaza</div>
+      <div class="pet-grid" id="pet-grid"></div>
+      <button class="draw-btn" id="draw-btn" onclick="drawPet()">🎲 Draw Pet (50 💰)</button>
+      <div id="pet-draw-result"></div>
+    </div>
+  </div>
+
+  <!-- Daily Reward Popup -->
+  <div class="popup-overlay" id="daily-overlay">
+    <div class="popup" style="position:relative;">
+      <button class="popup-close" onclick="closePopup('daily-overlay')">✕</button>
+      <div class="popup-title">📅 Daily Rewards</div>
+      <div id="daily-countdown" style="color:#aaa;text-align:center;margin-bottom:15px;font-size:12px;"></div>
+      <div class="daily-grid" id="daily-grid"></div>
+      <button class="claim-btn" id="claim-btn" onclick="claimDailyReward()">Claim Today's Reward</button>
+    </div>
+  </div>
+
+  <!-- Upgrade Popup -->
+  <div class="popup-overlay" id="upgrade-overlay">
+    <div class="popup" style="position:relative;">
+      <button class="popup-close" onclick="closePopup('upgrade-overlay')">✕</button>
+      <div class="popup-title">⚡ Speed Upgrades</div>
+      <div class="upgrade-list" id="upgrade-list"></div>
+    </div>
+  </div>
+
+  <!-- Random Pet Popup -->
+  <div class="random-pet-popup" id="random-pet-popup">
+    <div class="random-pet-emoji" id="random-pet-emoji"></div>
+    <div class="random-pet-text" id="random-pet-text"></div>
+    <button class="random-pet-close" onclick="closeRandomPet()">Awesome!</button>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============ GAME STATE ============
+const DEFAULT_STATE = {
+  money: 100, gems: 10, wins: 0, level: 1, xp: 0,
+  pets: [], activePet: null,
+  upgrades: [false, false, false, false, false],
+  daily: { lastClaim: null, currentDay: 1, claimedDays: [] },
+  courseProgress: 0, checkpointsPassed: []
+};
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('skatePlazaState');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      return { ...DEFAULT_STATE, ...parsed };
+    }
+  } catch(e) {}
+  return { ...DEFAULT_STATE };
+}
+
+function saveState() {
+  localStorage.setItem('skatePlazaState', JSON.stringify(state));
+}
+
+function updateHUD() {
+  document.getElementById('money-display').textContent = state.money;
+  document.getElementById('gems-display').textContent = state.gems;
+  document.getElementById('wins-display').textContent = state.wins;
+  document.getElementById('level-badge').textContent = state.level;
+  const xpNeeded = state.level * 100;
+  document.getElementById('xp-bar').style.width = (state.xp / xpNeeded * 100) + '%';
+  updateProgressBar();
+  updateActivePetDisplay();
+}
+
+function updateProgressBar() {
+  const total = 5;
+  document.getElementById('progress-text').textContent = state.courseProgress + '/' + total;
+  document.getElementById('progress-bar').style.width = (state.courseProgress / total * 100) + '%';
+}
+
+function addXP(amount) {
+  state.xp += amount;
+  const xpNeeded = state.level * 100;
+  while (state.xp >= xpNeeded) {
+    state.xp -= xpNeeded;
+    state.level++;
+    showToast('Level Up! Level ' + state.level, 'success');
+  }
+  saveState();
+  updateHUD();
+}
+
+// ============ SOUND SYSTEM ============
+let audioCtx = null;
+let masterGain = null;
+let isMuted = false;
+let soundEnabled = false;
+let rollingOsc = null;
+let rollingGain = null;
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.connect(audioCtx.destination);
+  masterGain.gain.value = 0.5;
+  soundEnabled = true;
+}
+
+function playTone(freq, duration, type='square', vol=0.3) {
+  if (!soundEnabled || isMuted) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.value = vol;
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(masterGain);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function playNoise(duration, vol=0.2) {
+  if (!soundEnabled || isMuted) return;
+  const bufferSize = audioCtx.sampleRate * duration;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+  const source = audioCtx.createBufferSource();
+  source.buffer = buffer;
+  const gain = audioCtx.createGain();
+  gain.gain.value = vol;
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  source.connect(gain);
+  gain.connect(masterGain);
+  source.start();
+}
+
+function sfxJump() { playTone(400, 0.15, 'square', 0.25); setTimeout(() => playTone(600, 0.1, 'square', 0.2), 50); }
+function sfxLand() { playNoise(0.1, 0.3); playTone(150, 0.1, 'triangle', 0.2); }
+function sfxCollision() { playNoise(0.2, 0.4); playTone(100, 0.2, 'sawtooth', 0.3); }
+function sfxCheckpoint() { playTone(523, 0.1, 'square', 0.25); setTimeout(() => playTone(659, 0.1, 'square', 0.25), 100); setTimeout(() => playTone(784, 0.15, 'square', 0.3), 200); }
+function sfxUpgrade() { for(let i=0;i<5;i++) setTimeout(()=>playTone(400+i*100,0.1,'square',0.2), i*60); }
+function sfxFail() { playTone(200, 0.2, 'sawtooth', 0.3); setTimeout(() => playTone(150, 0.3, 'sawtooth', 0.25), 150); }
+function sfxPetReveal() { for(let i=0;i<6;i++) setTimeout(()=>playTone(300+i*80,0.08,'triangle',0.2), i*50); }
+function sfxClaim() { playTone(523, 0.1, 'square', 0.2); setTimeout(()=>playTone(784, 0.15, 'square', 0.25), 100); }
+function sfxOpen() { playTone(350, 0.08, 'triangle', 0.15); }
+function sfxClose() { playTone(250, 0.08, 'triangle', 0.15); }
+
+function startRollingSound() {
+  if (!soundEnabled || rollingOsc) return;
+  rollingOsc = audioCtx.createOscillator();
+  rollingGain = audioCtx.createGain();
+  rollingOsc.type = 'sawtooth';
+  rollingOsc.frequency.value = 60;
+  rollingGain.gain.value = 0;
+  rollingOsc.connect(rollingGain);
+  rollingGain.connect(masterGain);
+  rollingOsc.start();
+}
+
+function updateRollingSound(speed) {
+  if (!rollingOsc || isMuted) return;
+  const s = Math.abs(speed);
+  rollingOsc.frequency.value = 60 + s * 8;
+  rollingGain.gain.value = Math.min(s * 0.015, 0.15);
+}
+
+function stopRollingSound() {
+  if (rollingOsc) {
+    rollingOsc.stop();
+    rollingOsc = null;
+    rollingGain = null;
+  }
+}
+
+function toggleMute() {
+  isMuted = !isMuted;
+  document.getElementById('mute-btn').textContent = isMuted ? '🔇' : '🔊';
+  if (masterGain) masterGain.gain.value = isMuted ? 0 : document.getElementById('volume-slider').value / 100;
+}
+
+function setVolume(val) {
+  if (masterGain && !isMuted) masterGain.gain.value = val / 100;
+}
+
+// ============ PETS ============
+const PETS = [
+  { id: 'cat', name: 'Speed Cat', emoji: '🐱', prob: 30, bonus: 5, desc: '+5% Speed' },
+  { id: 'dog', name: 'Dash Dog', emoji: '🐶', prob: 25, bonus: 8, desc: '+8% Speed' },
+  { id: 'bird', name: 'Wind Bird', emoji: '🐦', prob: 20, bonus: 12, desc: '+12% Speed' },
+  { id: 'dragon', name: 'Fire Dragon', emoji: '🐉', prob: 15, bonus: 18, desc: '+18% Speed' },
+  { id: 'unicorn', name: 'Star Unicorn', emoji: '🦄', prob: 10, bonus: 25, desc: '+25% Speed' },
+];
+
+function drawPet() {
+  if (state.money < 50) {
+    sfxFail();
+    showToast('Not enough money! Need 50 💰', 'error');
+    return;
+  }
+  state.money -= 50;
+  sfxPetReveal();
+
+  const roll = Math.random() * 100;
+  let cumulative = 0;
+  let selected = PETS[0];
+  for (const pet of PETS) {
+    cumulative += pet.prob;
+    if (roll < cumulative) { selected = pet; break; }
+  }
+
+  const alreadyOwned = state.pets.includes(selected.id);
+  if (!alreadyOwned) state.pets.push(selected.id);
+  if (!state.activePet) state.activePet = selected.id;
+
+  saveState();
+  updateHUD();
+
+  const resultDiv = document.getElementById('pet-draw-result');
+  resultDiv.innerHTML = `
+    <div class="pet-reveal">
+      <div class="pet-reveal-emoji">${selected.emoji}</div>
+      <div class="pet-reveal-name">${selected.name}${alreadyOwned ? ' (Duplicate)' : ' ✨NEW!'}</div>
+      <div class="pet-reveal-bonus">${selected.desc}</div>
+    </div>
+  `;
+  renderPetGrid();
+}
+
+function renderPetGrid() {
+  const grid = document.getElementById('pet-grid');
+  grid.innerHTML = PETS.map(p => `
+    <div class="pet-card ${state.pets.includes(p.id) ? 'owned' : ''}">
+      <div class="pet-card-emoji">${p.emoji}</div>
+      <div class="pet-card-name">${p.name}</div>
+      <div class="pet-card-prob">${p.prob}% chance</div>
+      <div class="pet-card-bonus">${p.desc}</div>
+      ${state.pets.includes(p.id) ? '<div style="color:#38ef7d;font-size:10px;margin-top:4px;">✓ Owned</div>' : ''}
+    </div>
+  `).join('');
+}
+
+function getActivePetBonus() {
+  if (!state.activePet) return 0;
+  const pet = PETS.find(p => p.id === state.activePet);
+  return pet ? pet.bonus : 0;
+}
+
+function updateActivePetDisplay() {
+  const el = document.getElementById('floating-pet');
+  if (state.activePet) {
+    const pet = PETS.find(p => p.id === state.activePet);
+    if (pet) {
+      el.style.display = 'flex';
+      document.getElementById('active-pet-emoji').textContent = pet.emoji;
+      document.getElementById('active-pet-name').textContent = pet.name + ' (' + pet.desc + ')';
+    }
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+// ============ DAILY REWARDS ============
+const DAILY_REWARDS = [
+  { type: 'money', amount: 50, emoji: '💰', label: '50 Coins' },
+  { type: 'gems', amount: 5, emoji: '💎', label: '5 Gems' },
+  { type: 'money', amount: 100, emoji: '💰', label: '100 Coins' },
+  { type: 'wins', amount: 1, emoji: '🏆', label: '1 Win' },
+  { type: 'gems', amount: 10, emoji: '💎', label: '10 Gems' },
+  { type: 'money', amount: 200, emoji: '💰', label: '200 Coins' },
+  { type: 'gems', amount: 25, emoji: '💎', label: '25 Gems' },
+];
+
+function getDailyInfo() {
+  const now = new Date();
+  const today = now.toDateString();
+  const lastClaim = state.daily.lastClaim;
+  const canClaim = lastClaim !== today;
+  let timeToNext = '';
+  if (!canClaim) {
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(0, 0, 0, 0);
+    const diff = tomorrow - now;
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    timeToNext = `Next reward in: ${h}h ${m}m ${s}s`;
+  }
+  return { canClaim, timeToNext, currentDay: state.daily.currentDay };
+}
+
+function renderDailyGrid() {
+  const grid = document.getElementById('daily-grid');
+  const info = getDailyInfo();
+  grid.innerHTML = DAILY_REWARDS.map((r, i) => {
+    const dayNum = i + 1;
+    const isClaimed = state.daily.claimedDays.includes(dayNum);
+    const isCurrent = dayNum === info.currentDay && !isClaimed;
+    return `
+      <div class="daily-cell ${isClaimed ? 'claimed' : ''} ${isCurrent ? 'current' : ''}">
+        <div class="daily-day">Day ${dayNum}</div>
+        <div class="daily-reward">${r.emoji}</div>
+        <div class="daily-amount">${r.label}</div>
+        ${isClaimed ? '<div style="color:#38ef7d;font-size:9px;">✓</div>' : ''}
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('daily-countdown').textContent = info.timeToNext;
+  const btn = document.getElementById('claim-btn');
+  btn.disabled = !info.canClaim || state.daily.claimedDays.includes(info.currentDay);
+  btn.textContent = info.canClaim && !state.daily.claimedDays.includes(info.currentDay) ? 'Claim Today\'s Reward' : 'Already Claimed';
+}
+
+function claimDailyReward() {
+  const info = getDailyInfo();
+  if (!info.canClaim) { sfxFail(); showToast('Come back tomorrow!', 'error'); return; }
+  const dayIdx = info.currentDay - 1;
+  if (state.daily.claimedDays.includes(info.currentDay)) { sfxFail(); return; }
+
+  const reward = DAILY_REWARDS[dayIdx];
+  sfxClaim();
+
+  if (reward.type === 'money') state.money += reward.amount;
+  else if (reward.type === 'gems') state.gems += reward.amount;
+  else if (reward.type === 'wins') state.wins += reward.amount;
+
+  state.daily.claimedDays.push(info.currentDay);
+  state.daily.lastClaim = new Date().toDateString();
+  if (info.currentDay >= 7) state.daily.currentDay = 1;
+  else state.daily.currentDay = info.currentDay + 1;
+
+  saveState();
+  updateHUD();
+  renderDailyGrid();
+  showToast('Claimed ' + reward.label + '!', 'success');
+}
+
+// ============ UPGRADES ============
+const UPGRADES = [
+  { name: 'Speed Boost I', desc: '+10% max speed', cost: 100, winsReq: 0, speedBonus: 10 },
+  { name: 'Speed Boost II', desc: '+15% max speed', cost: 250, winsReq: 2, speedBonus: 15 },
+  { name: 'Speed Boost III', desc: '+20% max speed', cost: 500, winsReq: 5, speedBonus: 20 },
+  { name: 'Speed Boost IV', desc: '+25% max speed', cost: 1000, winsReq: 10, speedBonus: 25 },
+  { name: 'Speed Boost V', desc: '+30% max speed', cost: 2000, winsReq: 20, speedBonus: 30 },
+];
+
+function renderUpgradeList() {
+  const list = document.getElementById('upgrade-list');
+  list.innerHTML = UPGRADES.map((u, i) => {
+    const locked = state.wins < u.winsReq;
+    const purchased = state.upgrades[i];
+    return `
+      <div class="upgrade-item ${locked ? 'locked' : ''} ${purchased ? 'purchased' : ''}">
+        <div class="upgrade-info">
+          <div class="upgrade-name">${u.name} ${purchased ? '✓' : ''}</div>
+          <div class="upgrade-desc">${u.desc} | Requires: ${u.winsReq} wins</div>
+          <div class="upgrade-cost">Cost: ${u.cost} 💰</div>
+        </div>
+        <button class="buy-btn" onclick="buyUpgrade(${i})" ${locked || purchased ? 'disabled' : ''}>
+          ${purchased ? 'Owned' : locked ? '🔒 Locked' : 'Buy'}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function buyUpgrade(idx) {
+  const u = UPGRADES[idx];
+  if (state.upgrades[idx]) return;
+  if (state.wins < u.winsReq) { sfxFail(); showToast('Need ' + u.winsReq + ' wins to unlock!', 'error'); return; }
+  if (state.money < u.cost) { sfxFail(); showToast('Not enough money!', 'error'); return; }
+
+  state.money -= u.cost;
+  state.upgrades[idx] = true;
+  sfxUpgrade();
+  saveState();
+  updateHUD();
+  renderUpgradeList();
+  showToast('Purchased ' + u.name + '!', 'success');
+}
+
+function getTotalUpgradeBonus() {
+  let bonus = 0;
+  state.upgrades.forEach((purchased, i) => { if (purchased) bonus += UPGRADES[i].speedBonus; });
+  return bonus;
+}
+
+// ============ POPUP MANAGEMENT ============
+function openPopup(id) {
+  sfxOpen();
+  document.getElementById(id).classList.add('active');
+  gameInputFrozen = true;
+}
+
+function closePopup(id) {
+  sfxClose();
+  document.getElementById(id).classList.remove('active');
+  gameInputFrozen = false;
+}
+
+function openPetPopup() { renderPetGrid(); document.getElementById('pet-draw-result').innerHTML = ''; openPopup('pet-overlay'); }
+function openDailyPopup() { renderDailyGrid(); openPopup('daily-overlay'); }
+function openUpgradePopup() { renderUpgradeList(); openPopup('upgrade-overlay'); }
+
+let gameInputFrozen = false;
+
+// ============ TOAST ============
+function showToast(msg, type='error') {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = 'toast show' + (type === 'success' ? ' success' : '');
+  setTimeout(() => toast.className = 'toast', 2000);
+}
+
+// ============ RANDOM PET POPUP ============
+function showRandomPetPopup() {
+  const pet = PETS[Math.floor(Math.random() * PETS.length)];
+  document.getElementById('random-pet-emoji').textContent = pet.emoji;
+  document.getElementById('random-pet-text').textContent = `A wild ${pet.name} appeared! ${pet.desc}`;
+  document.getElementById('random-pet-popup').classList.add('active');
+  sfxPetReveal();
+  gameInputFrozen = true;
+}
+
+function closeRandomPet() {
+  document.getElementById('random-pet-popup').classList.remove('active');
+  gameInputFrozen = false;
+  sfxClose();
+}
+
+// Trigger random pet popup occasionally
+setInterval(() => {
+  if (!gameInputFrozen && Math.random() < 0.02) showRandomPetPopup();
+}, 30000);
+
+// ============ THREE.JS SCENE ============
+let scene, camera, renderer, player, skateboard;
+let playerVelocity = new THREE.Vector3();
+let playerSpeed = 0;
+let isGrounded = true;
+let cameraAngleH = 0, cameraAngleV = 0.3;
+let cameraDistance = 8;
+let isMouseDown = false;
+let keys = {};
+let checkpoints = [];
+let checkpointsHit = new Set();
+const TOTAL_CHECKPOINTS = 5;
+let clock = new THREE.Clock();
+
+function init() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87CEEB);
+  scene.fog = new THREE.Fog(0x87CEEB, 50, 120);
+
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.getElementById('game-container').appendChild(renderer.domElement);
+
+  // Lights
+  const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+  scene.add(ambient);
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+  dirLight.position.set(20, 30, 10);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(2048, 2048);
+  dirLight.shadow.camera.left = -40; dirLight.shadow.camera.right = 40;
+  dirLight.shadow.camera.top = 40; dirLight.shadow.camera.bottom = -40;
+  scene.add(dirLight);
+
+  // Ground - Blue brick plaza
+  createPlaza();
+
+  // Player
+  createPlayer();
+
+  // Checkpoints
+  createCheckpoints();
+
+  // Decorations
+  createDecorations();
+
+  // Events
+  window.addEventListener('resize', onResize);
+  window.addEventListener('keydown', e => { keys[e.code] = true; });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+  window.addEventListener('mousedown', e => {
+    if (!soundEnabled) { initAudio(); startRollingSound(); }
+    if (e.target === renderer.domElement) isMouseDown = true;
+  });
+  window.addEventListener('mouseup', () => isMouseDown = false);
+  window.addEventListener('mousemove', e => {
+    if (isMouseDown && !gameInputFrozen) {
+      cameraAngleH -= e.movementX * 0.005;
+      cameraAngleV = Math.max(0.1, Math.min(1.2, cameraAngleV + e.movementY * 0.005));
+    }
+  });
+
+  // First interaction for audio
+  document.addEventListener('click', () => {
+    if (!soundEnabled) { initAudio(); startRollingSound(); }
+  }, { once: false });
+  document.addEventListener('keydown', () => {
+    if (!soundEnabled) { initAudio(); startRollingSound(); }
+  }, { once: false });
+
+  updateHUD();
+  animate();
+}
+
+function createPlaza() {
+  // Main ground - blue brick pattern
+  const groundGeo = new THREE.PlaneGeometry(80, 80, 20, 20);
+  const groundMat = new THREE.MeshLambertMaterial({ color: 0x4488cc });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Brick lines
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x2266aa });
+  for (let i = -40; i <= 40; i += 4) {
+    const pts1 = [new THREE.Vector3(i, 0.01, -40), new THREE.Vector3(i, 0.01, 40)];
+    const pts2 = [new THREE.Vector3(-40, 0.01, i), new THREE.Vector3(40, 0.01, i)];
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts1), lineMat));
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts2), lineMat));
+  }
+
+  // Outline border
+  const borderMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+  const borders = [
+    { pos: [0, 0.1, -40.5], scale: [82, 0.3, 1] },
+    { pos: [0, 0.1, 40.5], scale: [82, 0.3, 1] },
+    { pos: [-40.5, 0.1, 0], scale: [1, 0.3, 82] },
+    { pos: [40.5, 0.1, 0], scale: [1, 0.3, 82] },
+  ];
+  borders.forEach(b => {
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const mesh = new THREE.Mesh(geo, borderMat);
+    mesh.position.set(...b.pos);
+    mesh.scale.set(...b.scale);
+    scene.add(mesh);
+  });
+
+  // Ramps and obstacles
+  createRamp(10, 0, -10, 0);
+  createRamp(-15, 0, 5, Math.PI / 2);
+  createRail(0, 0, 15, 8);
+  createHalfPipe(-25, 0, -20);
+}
+
+function createRamp(x, y, z, rot) {
+  const geo = new THREE.BoxGeometry(4, 0.5, 6);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xcc8844 });
+  const ramp = new THREE.Mesh(geo, mat);
+  ramp.position.set(x, y + 0.8, z);
+  ramp.rotation.x = -0.3;
+  ramp.rotation.y = rot;
+  ramp.castShadow = true;
+  scene.add(ramp);
+
+  // Outline
+  const edges = new THREE.EdgesGeometry(geo);
+  const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 }));
+  line.position.copy(ramp.position);
+  line.rotation.copy(ramp.rotation);
+  scene.add(line);
+}
+
+function createRail(x, y, z, length) {
+  const geo = new THREE.CylinderGeometry(0.1, 0.1, length, 6);
+  const mat = new THREE.MeshLambertMaterial({ color: 0x888888 });
+  const rail = new THREE.Mesh(geo, mat);
+  rail.position.set(x, y + 1, z);
+  rail.rotation.z = Math.PI / 2;
+  rail.castShadow = true;
+  scene.add(rail);
+
+  // Supports
+  for (let i = -length/2 + 1; i <= length/2 - 1; i += 2) {
+    const sup = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 1, 0.2),
+      new THREE.MeshLambertMaterial({ color: 0x666666 })
+    );
+    sup.position.set(x + i, y + 0.5, z);
+    sup.castShadow = true;
+    scene.add(sup);
+  }
+}
+
+function createHalfPipe(x, y, z) {
+  const geo = new THREE.BoxGeometry(8, 3, 4);
+  const mat = new THREE.MeshLambertMaterial({ color: 0x996633 });
+  const hp = new THREE.Mesh(geo, mat);
+  hp.position.set(x, y + 1.5, z);
+  hp.castShadow = true;
+  scene.add(hp);
+
+  const edges = new THREE.EdgesGeometry(geo);
+  const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x000000 }));
+  line.position.copy(hp.position);
+  scene.add(line);
+}
+
+function createPlayer() {
+  player = new THREE.Group();
+
+  // Body (blocky character)
+  const bodyGeo = new THREE.BoxGeometry(0.8, 1.2, 0.6);
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0xff6b35 });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.position.y = 1.6;
+  body.castShadow = true;
+  player.add(body);
+
+  // Body outline
+  const bodyEdges = new THREE.EdgesGeometry(bodyGeo);
+  const bodyLine = new THREE.LineSegments(bodyEdges, new THREE.LineBasicMaterial({ color: 0x000000 }));
+  bodyLine.position.copy(body.position);
+  player.add(bodyLine);
+
+  // Head
+  const headGeo = new THREE.BoxGeometry(0.6, 0.6, 0.6);
+  const headMat = new THREE.MeshLambertMaterial({ color: 0xffcc99 });
+  const head = new THREE.Mesh(headGeo, headMat);
+  head.position.y = 2.5;
+  head.castShadow = true;
+  player.add(head);
+
+  const headEdges = new THREE.EdgesGeometry(headGeo);
+  const headLine = new THREE.LineSegments(headEdges, new THREE.LineBasicMaterial({ color: 0x000000 }));
+  headLine.position.copy(head.position);
+  player.add(headLine);
+
+  // Hat
+  const hatGeo = new THREE.BoxGeometry(0.7, 0.2, 0.7);
+  const hatMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
+  const hat = new THREE.Mesh(hatGeo, hatMat);
+  hat.position.y = 2.9;
+  player.add(hat);
+
+  // Legs
+  const legGeo = new THREE.BoxGeometry(0.3, 0.6, 0.3);
+  const legMat = new THREE.MeshLambertMaterial({ color: 0x3355aa });
+  const legL = new THREE.Mesh(legGeo, legMat);
+  legL.position.set(-0.2, 0.7, 0);
+  player.add(legL);
+  const legR = new THREE.Mesh(legGeo, legMat);
+  legR.position.set(0.2, 0.7, 0);
+  player.add(legR);
+
+  // Skateboard
+  skateboard = new THREE.Group();
+  const boardGeo = new THREE.BoxGeometry(0.5, 0.1, 1.4);
+  const boardMat = new THREE.MeshLambertMaterial({ color: 0x22aa44 });
+  const board = new THREE.Mesh(boardGeo, boardMat);
+  skateboard.add(board);
+
+  const boardEdges = new THREE.EdgesGeometry(boardGeo);
+  skateboard.add(new THREE.LineSegments(boardEdges, new THREE.LineBasicMaterial({ color: 0x000000 })));
+
+  // Wheels
+  const wheelGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.15, 8);
+  const wheelMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  [[-0.25, -0.1, -0.5], [0.25, -0.1, -0.5], [-0.25, -0.1, 0.5], [0.25, -0.1, 0.5]].forEach(pos => {
+    const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+    wheel.position.set(...pos);
+    wheel.rotation.z = Math.PI / 2;
+    skateboard.add(wheel);
+  });
+
+  skateboard.position.y = 0.15;
+  player.add(skateboard);
+
+  player.position.set(0, 0, 30);
+  scene.add(player);
+}
+
+function createCheckpoints() {
+  const positions = [
+    { x: 0, z: 20, label: 'START' },
+    { x: 15, z: 10, label: 'CP1' },
+    { x: 20, z: -10, label: 'CP2' },
+    { x: -10, z: -20, label: 'CP3' },
+    { x: -20, z: 5, label: 'FINISH' },
+  ];
+
+  positions.forEach((pos, i) => {
+    const group = new THREE.Group();
+
+    // Gate posts
+    const postGeo = new THREE.BoxGeometry(0.3, 3, 0.3);
+    const postMat = new THREE.MeshLambertMaterial({ color: i === 0 ? 0xffd700 : (i === 4 ? 0xff4444 : 0x44aaff) });
+    const postL = new THREE.Mesh(postGeo, postMat);
+    postL.position.set(-1.5, 1.5, 0);
+    postL.castShadow = true;
+    group.add(postL);
+    const postR = new THREE.Mesh(postGeo, postMat);
+    postR.position.set(1.5, 1.5, 0);
+    postR.castShadow = true;
+    group.add(postR);
+
+    // Top bar
+    const barGeo = new THREE.BoxGeometry(3.3, 0.3, 0.3);
+    const bar = new THREE.Mesh(barGeo, postMat);
+    bar.position.set(0, 3, 0);
+    group.add(bar);
+
+    // Outlines
+    [postL, postR, bar].forEach(m => {
+      const edges = new THREE.EdgesGeometry(m.geometry);
+      const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x000000 }));
+      line.position.copy(m.position);
+      group.add(line);
+    });
+
+    // Banner
+    const bannerGeo = new THREE.PlaneGeometry(2.5, 0.8);
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 80;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = i === 0 ? '#ffd700' : (i === 4 ? '#ff4444' : '#4488ff');
+    ctx.fillRect(0, 0, 256, 80);
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 252, 76);
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 36px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(pos.label, 128, 52);
+    const tex = new THREE.CanvasTexture(canvas);
+    const bannerMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+    const banner = new THREE.Mesh(bannerGeo, bannerMat);
+    banner.position.set(0, 2.3, 0);
+    group.add(banner);
+
+    group.position.set(pos.x, 0, pos.z);
+    scene.add(group);
+
+    checkpoints.push({
+      position: new THREE.Vector3(pos.x, 0, pos.z),
+      index: i,
+      label: pos.label,
+      group: group
+    });
+  });
+}
+
+function createDecorations() {
+  // Trees
+  const treePositions = [[-30, 0, -30], [30, 0, -30], [-30, 0, 30], [30, 0, 30], [0, 0, -35], [-35, 0, 0]];
+  treePositions.forEach(pos => {
+    const trunk = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 2, 0.5),
+      new THREE.MeshLambertMaterial({ color: 0x8B4513 })
+    );
+    trunk.position.set(pos[0], 1, pos[2]);
+    trunk.castShadow = true;
+    scene.add(trunk);
+
+    const leaves = new THREE.Mesh(
+      new THREE.BoxGeometry(2, 2, 2),
+      new THREE.MeshLambertMaterial({ color: 0x228B22 })
+    );
+    leaves.position.set(pos[0], 3, pos[2]);
+    leaves.castShadow = true;
+    scene.add(leaves);
+
+    const edges = new THREE.EdgesGeometry(leaves.geometry);
+    const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x000000 }));
+    line.position.copy(leaves.position);
+    scene.add(line);
+  });
+
+  // Benches
+  [[-8, 0, -15], [12, 0, 20]].forEach(pos => {
+    const bench = new THREE.Mesh(
+      new THREE.BoxGeometry(2, 0.5, 0.8),
+      new THREE.MeshLambertMaterial({ color: 0x8B6914 })
+    );
+    bench.position.set(pos[0], 0.5, pos[2]);
+    bench.castShadow = true;
+    scene.add(bench);
+
+    const edges = new THREE.EdgesGeometry(bench.geometry);
+    const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x000000 }));
+    line.position.copy(bench.position);
+    scene.add(line);
+  });
+
+  // Lamp posts
+  [[-20, 0, 15], [20, 0, -5]].forEach(pos => {
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 0.1, 4, 6),
+      new THREE.MeshLambertMaterial({ color: 0x444444 })
+    );
+    pole.position.set(pos[0], 2, pos[2]);
+    scene.add(pole);
+
+    const lamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.3, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffff88 })
+    );
+    lamp.position.set(pos[0], 4.2, pos[2]);
+    scene.add(lamp);
+
+    const pointLight = new THREE.PointLight(0xffff88, 0.5, 10);
+    pointLight.position.set(pos[0], 4, pos[2]);
+    scene.add(pointLight);
+  });
+
+  // NPC blocky characters standing around
+  const npcPositions = [[5, 0, -5], [-12, 0, 12], [18, 0, 18]];
+  const npcColors = [0xff88aa, 0x88ff88, 0x8888ff];
+  npcPositions.forEach((pos, i) => {
+    const npc = new THREE.Group();
+    const nBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.7, 1, 0.5),
+      new THREE.MeshLambertMaterial({ color: npcColors[i] })
+    );
+    nBody.position.y = 1.3;
+    npc.add(nBody);
+    const nHead = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.5, 0.5),
+      new THREE.MeshLambertMaterial({ color: 0xffcc99 })
+    );
+    nHead.position.y = 2.1;
+    npc.add(nHead);
+    [nBody, nHead].forEach(m => {
+      const edges = new THREE.EdgesGeometry(m.geometry);
+      npc.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x000000 })).translateY(m.position.y));
+    });
+    npc.position.set(pos[0], 0, pos[2]);
+    npc.rotation.y = Math.random() * Math.PI * 2;
+    scene.add(npc);
+  });
+}
+
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+// ============ GAME LOOP ============
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), 0.05);
+
+  if (!gameInputFrozen) {
+    updatePlayer(delta);
+    updateCamera();
+    checkCheckpoints();
+  }
+
+  renderer.render(scene, camera);
+}
+
+function updatePlayer(delta) {
+  const baseMaxSpeed = 12;
+  const upgradeBonus = getTotalUpgradeBonus();
+  const petBonus = getActivePetBonus();
+  const maxSpeed = baseMaxSpeed * (1 + (upgradeBonus + petBonus) / 100);
+  const acceleration = 15;
+  const deceleration = 8;
+  const turnSpeed = 2.5;
+  const jumpForce = 8;
+  const gravity = 20;
+
+  // Acceleration
+  let targetSpeed = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) targetSpeed = maxSpeed;
+  if (keys['KeyS'] || keys['ArrowDown']) targetSpeed = -maxSpeed * 0.4;
+
+  if (targetSpeed !== 0) {
+    playerSpeed += (targetSpeed > 0 ? 1 : -1) * acceleration * delta;
+    playerSpeed = Math.max(-maxSpeed * 0.4, Math.min(maxSpeed, playerSpeed));
+  } else {
+    if (Math.abs(playerSpeed) < 0.5) playerSpeed = 0;
+    else playerSpeed -= Math.sign(playerSpeed) * deceleration * delta;
+  }
+
+  // Turning
+  if (keys['KeyA'] || keys['ArrowLeft']) player.rotation.y += turnSpeed * delta * (Math.abs(playerSpeed) > 0.5 ? 1 : 0.3);
+  if (keys['KeyD'] || keys['ArrowRight']) player.rotation.y -= turnSpeed * delta * (Math.abs(playerSpeed) > 0.5 ? 1 : 0.3);
+
+  // Jump
+  if ((keys['Space']) && isGrounded) {
+    playerVelocity.y = jumpForce;
+    isGrounded = false;
+    sfxJump();
+  }
+
+  // Gravity
+  if (!isGrounded) {
+    playerVelocity.y -= gravity * delta;
+  }
+
+  // Movement
+  const dir = new THREE.Vector3(0, 0, -1);
+  dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.rotation.y);
+  player.position.addScaledVector(dir, playerSpeed * delta);
+  player.position.y += playerVelocity.y * delta;
+
+  // Ground collision
+  if (player.position.y <= 0) {
+    if (!isGrounded && playerVelocity.y < -2) sfxLand();
+    player.position.y = 0;
+    playerVelocity.y = 0;
+    isGrounded = true;
+  }
+
+  // Boundary
+  player.position.x = Math.max(-38, Math.min(38, player.position.x));
+  player.position.z = Math.max(-38, Math.min(38, player.position.z));
+
+  // Update speed display
+  const speedKmh = Math.abs(playerSpeed * 3.6).toFixed(0);
+  document.getElementById('speed-val').textContent = speedKmh;
+
+  // Update rolling sound
+  updateRollingSound(Math.abs(playerSpeed));
+
+  // Animate skateboard wheels
+  if (skateboard) {
+    skateboard.children.forEach(child => {
+      if (child.geometry && child.geometry.type === 'CylinderGeometry') {
+        child.rotation.x += playerSpeed * delta * 3;
+      }
+    });
+  }
+}
+
+function updateCamera() {
+  const offset = new THREE.Vector3(
+    Math.sin(cameraAngleH) * Math.cos(cameraAngleV) * cameraDistance,
+    Math.sin(cameraAngleV) * cameraDistance + 2,
+    Math.cos(cameraAngleH) * Math.cos(cameraAngleV) * cameraDistance
+  );
+  const targetPos = player.position.clone().add(offset);
+  camera.position.lerp(targetPos, 0.1);
+  camera.lookAt(player.position.x, player.position.y + 1.5, player.position.z);
+}
+
+function checkCheckpoints() {
+  checkpoints.forEach(cp => {
+    const dist = player.position.distanceTo(cp.position);
+    if (dist < 3 && !checkpointsHit.has(cp.index)) {
+      checkpointsHit.add(cp.index);
+      state.courseProgress = checkpointsHit.size;
+      sfxCheckpoint();
+
+      // Flash checkpoint
+      cp.group.children.forEach(child => {
+        if (child.material && child.material.color) {
+          const origColor = child.material.color.getHex();
+          child.material.color.setHex(0xffffff);
+          setTimeout(() => child.material.color.setHex(origColor), 300);
+        }
+      });
+
+      showToast(cp.label + ' reached! (' + state.courseProgress + '/' + TOTAL_CHECKPOINTS + ')', 'success');
+
+      if (checkpointsHit.size >= TOTAL_CHECKPOINTS) {
+        // Course completed!
+        state.wins++;
+        state.money += 50 + state.level * 10;
+        addXP(50 + state.level * 5);
+        showToast('🎉 Course Complete! +' + (50 + state.level * 10) + ' 💰', 'success');
+        setTimeout(() => {
+          checkpointsHit.clear();
+          state.courseProgress = 0;
+          saveState();
+          updateHUD();
+        }, 2000);
+      }
+
+      saveState();
+      updateHUD();
+    }
+  });
+}
+
+// ============ DAILY COUNTDOWN TIMER ============
+setInterval(() => {
+  if (document.getElementById('daily-overlay').classList.contains('active')) {
+    renderDailyGrid();
+  }
+}, 1000);
+
+// ============ INIT ============
+init();
+</script>
+</body>
+</html>
